@@ -1,0 +1,4 @@
+Flask>=3.0,<4
+sympy>=1.12,<2
+Pillow>=10
+pytesseract>=0.3.10

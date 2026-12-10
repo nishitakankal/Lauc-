@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<!--
+  DE Solver - single page.  All the screens ("views") are in this file and
+  static/script.js shows one at a time:
+      home -> upload / practice -> solve
+  The page itself does no maths: it only sends the student's input to the
+  Flask backend and shows what comes back.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DE Solver | Differential Equation Solver</title>
+
+<style>
+/* ---------- basics ---------- */
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+body { background: #f4f5ff; color: #252545; }
+button {
+    padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer;
+    margin: 7px 3px; font-weight: bold; font-size: 15px;
+}
+button:hover { opacity: 0.85; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.primary { background: #5148a8; color: white; }
+.secondary { background: #e5e7f5; color: #292c65; }
+.warn { background: #fff1d6; color: #7a4b00; }
+label { display: block; margin: 15px 0 7px; font-weight: bold; }
+input, select, textarea {
+    width: 100%; padding: 13px; border: 1px solid #ccc; border-radius: 8px;
+    margin-bottom: 10px; background: white; font-size: 15px;
+}
+textarea { min-height: 90px; resize: vertical; }
+.help-text { color: #62627a; font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+.hidden { display: none !important; }
+
+/* ---------- header and footer ---------- */
+header {
+    background: #171b3d; color: white; padding: 18px 7%;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+header h2 { color: #9aabff; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav button { background: transparent; color: white; margin: 0; padding: 8px 14px; }
+nav button.active { background: #5148a8; }
+footer { background: #171b3d; color: white; padding: 25px; text-align: center; margin-top: 40px; }
+
+/* ---------- layout ---------- */
+.view { padding: 40px 6%; }
+.view h2 { color: #292c65; margin-bottom: 8px; text-align: center; }
+.subtitle { text-align: center; color: #62627a; margin-bottom: 28px; }
+.panel {
+    background: white; padding: 28px; max-width: 880px; margin: 0 auto 22px;
+    border-radius: 15px; box-shadow: 0 5px 20px #00000012;
+}
+.panel h3 { color: #5148a8; margin-bottom: 12px; }
+
+/* ---------- home ---------- */
+.hero {
+    background: linear-gradient(135deg, #171b3d, #5148a8); color: white;
+    text-align: center; padding: 70px 20px;
+}
+.hero h1 { font-size: 38px; margin-bottom: 16px; }
+.hero p { line-height: 1.8; font-size: 17px; }
+.big-options {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 22px; max-width: 880px; margin: -40px auto 0; padding: 0 20px;
+}
+.big-option {
+    background: white; border-radius: 15px; padding: 30px; text-align: center;
+    box-shadow: 0 8px 25px #00000020; cursor: pointer;
+}
+.big-option .icon { font-size: 42px; }
+.big-option h3 { color: #5148a8; margin: 10px 0; }
+.big-option p { color: #62627a; line-height: 1.6; margin-bottom: 10px; }
+.how { max-width: 880px; margin: 40px auto 0; padding: 0 20px; }
+.how ol { background: white; border-radius: 15px; padding: 22px 22px 22px 45px; line-height: 2; }
+
+/* ---------- upload ---------- */
+.choice-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.choice-row button { flex: 1; min-width: 150px; margin: 0; }
+.choice-row button.on { background: #5148a8; color: white; }
+.example-box {
+    background: #f7f7ff; border-left: 4px solid #5148a8; padding: 12px 15px;
+    margin: 10px 0 16px; border-radius: 6px; line-height: 1.6; font-size: 14px;
+}
+.upload-area { background: #f7f7ff; border: 2px dashed #aaa; padding: 22px; text-align: center; border-radius: 12px; margin: 14px 0; }
+#imagePreview { display: none; max-width: 100%; max-height: 240px; margin: 15px auto; border-radius: 10px; }
+.values-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.values-grid .field.missing input { border-color: #d98a00; background: #fff9ec; }
+.message { padding: 12px 14px; border-radius: 8px; margin: 10px 0; line-height: 1.5; background: #f0f1ff; }
+.message.error { background: #ffe7e7; color: #a52222; }
+
+/* ---------- practice list ---------- */
+.filters { display: flex; gap: 12px; flex-wrap: wrap; }
+.filters > div { flex: 1; min-width: 160px; }
+.question-card {
+    border: 1px solid #e0e2f5; border-radius: 12px; padding: 16px; margin-bottom: 12px;
+    display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+}
+.question-card .text { flex: 1; min-width: 220px; line-height: 1.5; overflow-wrap: anywhere; }
+.tag { display: inline-block; font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 12px; margin: 0 6px 6px 0; background: #e5e7f5; color: #292c65; }
+.tag.easy { background: #e0f5e8; color: #176b36; }
+.tag.medium { background: #fff1d6; color: #7a4b00; }
+.tag.hard { background: #ffe7e7; color: #a52222; }
+.random-row { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---------- solving ---------- */
+.score-panel { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.score-item { flex: 1; min-width: 100px; background: #f0f1ff; padding: 14px; border-radius: 10px; text-align: center; }
+.score-item strong { display: block; font-size: 23px; color: #5148a8; }
+.progress { height: 10px; background: #e5e7f5; border-radius: 10px; overflow: hidden; margin: 14px 0; }
+#progressBar { height: 100%; width: 0%; background: #5148a8; transition: 0.3s; }
+.tracker { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.dot { width: 30px; height: 30px; border-radius: 50%; background: #e5e7f5; color: #292c65; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+.dot.current { background: #5148a8; color: white; }
+.dot.full { background: #2e9d57; color: white; }
+.dot.hint, .dot.missed { background: #d9534f; color: white; }
+.dot.unverified { background: #aaa; color: white; }
+.question-box { background: #f7f7ff; border-radius: 10px; padding: 14px; line-height: 1.6; margin-bottom: 14px; overflow-wrap: anywhere; }
+.format-line { background: #fff9ec; border-left: 4px solid #d98a00; padding: 10px 14px; border-radius: 6px; font-size: 14px; line-height: 1.6; margin: 8px 0 10px; }
+.options { display: flex; gap: 12px; flex-wrap: wrap; }
+.options button { flex: 1; min-width: 160px; padding: 18px; font-size: 17px; background: #5148a8; color: white; }
+.feedback { padding: 14px; border-radius: 8px; margin-top: 14px; line-height: 1.6; }
+.feedback.correct { background: #e0f5e8; color: #176b36; }
+.feedback.incorrect { background: #ffe7e7; color: #a52222; }
+.hint-box { background: #fff1d6; color: #5a3900; padding: 14px; border-radius: 8px; margin-top: 12px; line-height: 1.6; }
+.summary { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.summary td, .summary th { padding: 9px; border-bottom: 1px solid #e0e2f5; text-align: left; }
+
+footer p, .about p { line-height: 1.8; }
+.about { max-width: 700px; margin: 0 auto; text-align: center; }
+
+@media (max-width: 600px) {
+    header { justify-content: center; }
+    .hero h1 { font-size: 28px; }
+    .view { padding: 28px 4%; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>DE Solver</h2>
+    <nav id="nav">
+        <button onclick="showView('home')" data-view="home">Home</button>
+        <button onclick="showView('upload')" data-view="upload">Upload Your Question</button>
+        <button onclick="showView('practice')" data-view="practice">More Practice Questions</button>
+        <button onclick="showView('about')" data-view="about">About</button>
+    </nav>
+</header>
+
+<!-- ================= HOME ================= -->
+<div class="view" id="view-home" style="padding:0;">
+    <section class="hero">
+        <h1>Differential Equation Solver</h1>
+        <p>Learn exact, non-exact and application questions step by step.<br>
+           Answer every step yourself &ndash; get marks, hints and instant feedback.</p>
+    </section>
+
+    <div class="big-options">
+        <div class="big-option" onclick="showView('upload')">
+            <div class="icon">📷</div>
+            <h3>Upload your question</h3>
+            <p>Type it or upload a photo. We read it, you check it, then we solve it with you step by step.</p>
+            <button class="primary">Upload a question</button>
+        </div>
+        <div class="big-option" onclick="showView('practice')">
+            <div class="icon">📝</div>
+            <h3>Solve a practice question</h3>
+            <p>Pick from a list covering the whole chapter: exact, non-exact and applications of DE.</p>
+            <button class="primary">Browse questions</button>
+        </div>
+    </div>
+
+    <div class="how">
+        <h3 style="margin: 30px 0 12px; color:#292c65;">How marking works</h3>
+        <ol>
+            <li>Every step of the solution is worth <strong>1 mark</strong>.</li>
+            <li>A wrong answer shows <strong>Wrong</strong>; you may try again (3 tries per step).</li>
+            <li>The hint is optional but costs <strong>1 mark</strong> &ndash; that step then scores 0.</li>
+            <li>Your total is shown at the end with a summary of every step.</li>
+        </ol>
+    </div>
+</div>
+
+<!-- ================= UPLOAD YOUR QUESTION ================= -->
+<div class="view hidden" id="view-upload">
+    <h2>Upload Your Question</h2>
+    <p class="subtitle">Choose the type of question, then type it or upload a photo.</p>
+
+    <!-- Step A: choose type and enter the question -->
+    <div class="panel" id="inputPanel">
+        <h3>1. What kind of question is it?</h3>
+        <div class="choice-row">
+            <button class="secondary on" id="kind-equation" onclick="setKind('equation')">Differential equation<br><small>Exact / Non-Exact</small></button>
+            <button class="secondary" id="kind-application" onclick="setKind('application')">Application (word problem)<br><small>Growth, circuits, heat flow</small></button>
+        </div>
+
+        <div id="topicArea" class="hidden">
+            <label for="uploadTopic">Application topic</label>
+            <select id="uploadTopic">
+                <option value="auto">Detect automatically</option>
+                <option value="growth_decay">Growth and Decay</option>
+                <option value="LR">LR Circuit</option>
+                <option value="RC">RC Circuit</option>
+                <option value="LRC">LRC Circuit</option>
+                <option value="heat">Steady-State Heat Conduction</option>
+            </select>
+        </div>
+
+        <h3 style="margin-top:18px;">2. How do you want to enter it?</h3>
+        <div class="choice-row">
+            <button class="secondary on" id="method-type" onclick="setMethod('type')">⌨️ Type it</button>
+            <button class="secondary" id="method-photo" onclick="setMethod('photo')">📷 Upload a photo</button>
+        </div>
+
+        <div id="typeArea">
+            <label for="questionInput" id="questionLabel">Your equation</label>
+            <div class="example-box" id="exampleBox"></div>
+            <textarea id="questionInput" placeholder="Type your question here..."></textarea>
+            <button class="primary" onclick="continueTyped()">Continue ➜</button>
+        </div>
+
+        <div id="photoArea" class="hidden">
+            <div class="upload-area">
+                <p class="help-text">Use a clear, well-lit photo or screenshot. We will read the text and show it to you so you can correct it.</p>
+                <input type="file" id="questionImage" accept="image/*">
+                <img id="imagePreview" alt="Question preview">
+                <button class="primary" id="extractButton" onclick="extractFromImage()">Extract the text</button>
+            </div>
+        </div>
+
+        <div id="uploadMessage" class="message hidden"></div>
+    </div>
+
+    <!-- Step B (photos only): the student checks and edits the extracted text -->
+    <div class="panel hidden" id="reviewPanel">
+        <h3>Check the extracted text</h3>
+        <p class="help-text">Photos are not always read perfectly (for example <code>x^2</code> may appear as <code>x2</code>). Fix any mistakes, then confirm.</p>
+        <textarea id="reviewText"></textarea>
+        <button class="primary" onclick="confirmReview()">Confirm &amp; continue ➜</button>
+        <button class="secondary" onclick="backToInput()">Back</button>
+    </div>
+
+    <!-- Step C (word problems): the student confirms the numbers we found -->
+    <div class="panel hidden" id="valuesPanel">
+        <h3 id="valuesTitle">Confirm the values</h3>
+        <p class="help-text">We found these values in your question. Fix anything wrong and fill any highlighted (empty) box, then start. Use the units shown.</p>
+        <div class="values-grid" id="valuesGrid"></div>
+        <button class="primary" onclick="startFromValues()">Start step-by-step solution ➜</button>
+        <button class="secondary" onclick="backToInput()">Back</button>
+    </div>
+</div>
+
+<!-- ================= MORE PRACTICE QUESTIONS ================= -->
+<div class="view hidden" id="view-practice">
+    <h2>More Practice Questions</h2>
+    <p class="subtitle">Questions from the whole chapter. Click Solve to start a step-by-step session.</p>
+
+    <div class="panel">
+        <div class="filters">
+            <div>
+                <label for="filterCategory">Chapter part</label>
+                <select id="filterCategory" onchange="renderBank()">
+                    <option value="all">All questions</option>
+                    <option value="equation">Exact / Non-Exact equations</option>
+                    <option value="application">Application of DE</option>
+                </select>
+            </div>
+            <div>
+                <label for="filterTopic">Topic</label>
+                <select id="filterTopic" onchange="renderBank()">
+                    <option value="all">All topics</option>
+                    <option value="exact">Exact</option>
+                    <option value="non-exact">Non-Exact</option>
+                    <option value="growth_decay">Growth and Decay</option>
+                    <option value="LR">LR Circuit</option>
+                    <option value="RC">RC Circuit</option>
+                    <option value="LRC">LRC Circuit</option>
+                    <option value="heat">Heat Conduction</option>
+                </select>
+            </div>
+            <div>
+                <label for="filterLevel">Level</label>
+                <select id="filterLevel" onchange="renderBank()">
+                    <option value="all">All levels</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+        </div>
+        <label>Or get a new random application question</label>
+        <div class="random-row">
+            <button class="secondary" onclick="startRandom('growth_decay')">🎲 Growth/Decay</button>
+            <button class="secondary" onclick="startRandom('LR')">🎲 LR</button>
+            <button class="secondary" onclick="startRandom('RC')">🎲 RC</button>
+            <button class="secondary" onclick="startRandom('LRC')">🎲 LRC</button>
+            <button class="secondary" onclick="startRandom('heat')">🎲 Heat</button>
+        </div>
+    </div>
+
+    <div class="panel" id="bankList">Loading questions...</div>
+</div>
+
+<!-- ================= SOLVING SESSION ================= -->
+<div class="view hidden" id="view-solve">
+    <div class="panel">
+        <button class="secondary" onclick="leaveSolver()" style="margin-top:0;">⬅ Back</button>
+
+        <div class="question-box" id="solveQuestion"></div>
+
+        <div class="score-panel">
+            <div class="score-item"><strong id="score">0</strong> Marks</div>
+            <div class="score-item"><strong id="maxScore">0</strong> Out of</div>
+            <div class="score-item"><strong id="correctCount">0</strong> Correct</div>
+            <div class="score-item"><strong id="hintCount">0</strong> Hints used</div>
+        </div>
+        <div class="progress"><div id="progressBar"></div></div>
+        <div class="tracker" id="tracker"></div>
+
+        <div id="stepArea">
+            <h3 id="stepTitle"></h3>
+            <p id="stepQuestion" style="line-height:1.6; margin-bottom:6px;"></p>
+
+            <div class="format-line" id="formatLine"></div>
+
+            <!-- typed answer (formulas, numbers, roots ...) -->
+            <div id="typedArea">
+                <textarea id="stepAnswer" placeholder="Type your answer here..." style="min-height:60px;"></textarea>
+                <button class="primary" id="submitButton" onclick="submitTyped()">Check my answer</button>
+            </div>
+            <!-- button answer (exact / non-exact, damping type ...) -->
+            <div class="options" id="optionsArea"></div>
+
+            <button class="warn" id="hintButton" onclick="getHint()">💡 Show hint (costs 1 mark)</button>
+
+            <div id="stepFeedback" class="feedback hidden"></div>
+            <div id="hintDisplay" class="hint-box hidden"></div>
+
+            <div id="nextArea" class="hidden">
+                <button class="primary" id="nextButton" onclick="nextStep()">Continue to next step ➜</button>
+            </div>
+        </div>
+
+        <div id="finalResult" class="hidden"></div>
+    </div>
+</div>
+
+<!-- ================= ABOUT ================= -->
+<div class="view hidden" id="view-about">
+    <div class="about panel">
+        <h2>About DE Solver</h2>
+        <p>
+            DE Solver is an interactive educational platform designed to make differential
+            equations easier through guided, step-by-step problem solving, instant feedback and hints.
+            Every question is solved by the server; you enter each step yourself and are marked on it.
+        </p>
+        <h3 style="margin-top:18px;">Our Team</h3>
+        <p>Purva Phalphale | Nishita Kankal | Srushti Kathale</p>
+    </div>
+</div>
+
+<footer>
+    <p>© 2026 DE Solver | Differential Equation Solver</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
